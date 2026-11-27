@@ -75,7 +75,7 @@ def check_availability() -> bool:
 
 if __name__ == "__main__":
     print("Vérification Eurostar Snap (Londres -> Paris, 10 déc. 2026)...")
-    if check_availability():
+    if True:
         print("BILLETS DÉTECTÉS !")
         send_email(
             subject="🚆 Eurostar Snap dispo : Londres -> Paris (10 déc.)",
