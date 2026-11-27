@@ -1,0 +1,32 @@
+name: Eurostar Snap Alert
+
+on:
+  schedule:
+    # Tourne toutes les 15 minutes
+    - cron: '*/15 * * * *'
+  workflow_dispatch: # Permet de lancer un test manuel à tout moment
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Installer Playwright et Chromium
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: Lancer la vérification
+        env:
+          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+          EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
+          EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        run: python check_eurostar.py
