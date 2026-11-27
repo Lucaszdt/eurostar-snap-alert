@@ -4,7 +4,7 @@ import smtplib
 from email.message import EmailMessage
 from playwright.sync_api import sync_playwright
 
-TARGET_URL = "https://snap.eurostar.com/uk-en/train/search?origin=7015400&destination=8727100&outbound=2026-12-10&adult=1"
+TARGET_URL = "https://snap.eurostar.com/uk-en/search?adult=1&origin=7015400&destination=8727100&outbound=2026-12-10"
 
 EMAIL_SENDER = os.environ["EMAIL_SENDER"]
 EMAIL_APP_PASSWORD = os.environ["EMAIL_APP_PASSWORD"]
@@ -52,6 +52,7 @@ def check_availability() -> bool:
             print("Extrait de la page :", content[:600].replace("\n", " "))
 
             sold_out_indicators = [
+                "no snap tickets are available",
                 "sold out",
                 "no trains available",
                 "no tickets available",
