@@ -3,7 +3,7 @@ name: Eurostar Snap Alert
 on:
   schedule:
     # Tourne toutes les 15 minutes
-    - cron: '*/15 * * * *'
+    - cron: '1,16,31,46 * * * *'  
   workflow_dispatch: # Permet de lancer un test manuel à tout moment
 
 jobs:
