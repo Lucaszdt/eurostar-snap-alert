@@ -35,10 +35,21 @@ def check_availability() -> bool:
 
         try:
             page.goto(TARGET_URL, wait_until="networkidle", timeout=45000)
-            time.sleep(6)
+            time.sleep(3)
+
+            # Ferme la bannière de cookies si elle apparaît
+            for btn_text in ["Allow all cookies", "Accept all", "Accept All", "Tout accepter"]:
+                try:
+                    btn = page.get_by_role("button", name=btn_text, exact=False)
+                    if btn.is_visible(timeout=2000):
+                        btn.click()
+                        time.sleep(3)
+                        break
+                except Exception:
+                    pass
 
             content = page.inner_text("body").lower()
-            print("Extrait de la page :", content[:300].replace("\n", " "))
+            print("Extrait de la page :", content[:600].replace("\n", " "))
 
             sold_out_indicators = [
                 "sold out",
@@ -60,7 +71,6 @@ def check_availability() -> bool:
             return False
         finally:
             browser.close()
-
 
 if __name__ == "__main__":
     print("Vérification Eurostar Snap (Londres -> Paris, 10 déc. 2026)...")
