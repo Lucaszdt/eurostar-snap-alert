@@ -4,7 +4,9 @@ import smtplib
 from email.message import EmailMessage
 from playwright.sync_api import sync_playwright
 
-TARGET_URL = "https://snap.eurostar.com/uk-en/search?adult=1&origin=7015400&destination=8727100&outbound=2026-12-10"
+# Colle ici ton URL qui fonctionne en remplaçant 2026-12-10 par {date}
+BASE_URL = "https://snap.eurostar.com/uk-en/search?adult=1&origin=7015400&destination=8727100&outbound={date}"
+DATES = ["2026-12-10", "2026-12-11", "2026-12-12"]
 
 EMAIL_SENDER = os.environ["EMAIL_SENDER"]
 EMAIL_APP_PASSWORD = os.environ["EMAIL_APP_PASSWORD"]
@@ -24,7 +26,20 @@ def send_email(subject: str, body: str):
     print("E-mail d'alerte envoyé avec succès !")
 
 
-def check_availability() -> bool:
+def check_dates() -> list[tuple[str, str]]:
+    available = []
+
+    sold_out_indicators = [
+        "no snap tickets are available",
+        "sold out",
+        "no trains available",
+        "no tickets available",
+        "complet",
+        "aucun train",
+        "sorry, there are no"
+    ]
+    available_indicators = ["£", "€", "morning", "afternoon", "select"]
+
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
@@ -34,52 +49,53 @@ def check_availability() -> bool:
         page = context.new_page()
 
         try:
-            page.goto(TARGET_URL, wait_until="networkidle", timeout=45000)
-            time.sleep(3)
+            for i, date in enumerate(DATES):
+                url = BASE_URL.format(date=date)
+                print(f"\n--- Vérification du {date} ---")
+                page.goto(url, wait_until="networkidle", timeout=45000)
+                time.sleep(3)
 
-            # Ferme la bannière de cookies si elle apparaît
-            for btn_text in ["Allow all cookies", "Accept all", "Accept All", "Tout accepter"]:
-                try:
-                    btn = page.get_by_role("button", name=btn_text, exact=False)
-                    if btn.is_visible(timeout=2000):
-                        btn.click()
-                        time.sleep(3)
-                        break
-                except Exception:
-                    pass
+                # Ferme la bannière de cookies uniquement au premier chargement
+                if i == 0:
+                    for btn_text in ["Allow all cookies", "Accept all", "Accept All", "Tout accepter"]:
+                        try:
+                            btn = page.get_by_role("button", name=btn_text, exact=False)
+                            if btn.is_visible(timeout=2000):
+                                btn.click()
+                                time.sleep(3)
+                                break
+                        except Exception:
+                            pass
 
-            content = page.inner_text("body").lower()
-            print("Extrait de la page :", content[:600].replace("\n", " "))
+                content = page.inner_text("body").lower()
+                print("Extrait :", content[:250].replace("\n", " "))
 
-            sold_out_indicators = [
-                "no snap tickets are available",
-                "sold out",
-                "no trains available",
-                "no tickets available",
-                "complet",
-                "aucun train",
-                "sorry, there are no"
-            ]
-            available_indicators = ["£", "€", "morning", "afternoon", "select"]
+                is_sold_out = any(word in content for word in sold_out_indicators)
+                has_price_or_slot = any(word in content for word in available_indicators)
 
-            is_sold_out = any(word in content for word in sold_out_indicators)
-            has_price_or_slot = any(word in content for word in available_indicators)
-
-            return has_price_or_slot and not is_sold_out
+                if has_price_or_slot and not is_sold_out:
+                    print(f"-> BILLETS DÉTECTÉS pour le {date} !")
+                    available.append((date, url))
+                else:
+                    print(f"-> Rien pour le {date}.")
 
         except Exception as e:
             print(f"Erreur lors du chargement : {e}")
-            return False
         finally:
             browser.close()
 
+    return available
+
+
 if __name__ == "__main__":
-    print("Vérification Eurostar Snap (Londres -> Paris, 10 déc. 2026)...")
-    if check_availability():
-        print("BILLETS DÉTECTÉS !")
+    print("Vérification Eurostar Snap (Londres -> Paris, 10-12 déc. 2026)...")
+    dispo = check_dates()
+    if dispo:
+        dates_str = ", ".join(d for d, _ in dispo)
+        links = "\n".join(f"- {d} : {u}" for d, u in dispo)
         send_email(
-            subject="🚆 Eurostar Snap dispo : Londres -> Paris (10 déc.)",
-            body=f"Des billets semblent disponibles sur Eurostar Snap !\n\nRéserve vite ici :\n{TARGET_URL}"
+            subject=f"🚆 Eurostar Snap dispo : Londres -> Paris ({dates_str})",
+            body=f"Des billets sont disponibles sur Eurostar Snap !\n\nRéserve vite ici :\n{links}"
         )
     else:
-        print("Aucun billet disponible pour le moment.")
+        print("\nAucun billet disponible sur les 3 dates pour le moment.")
